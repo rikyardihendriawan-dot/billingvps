@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manajemen VPS - Login & Dashboard</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-teal': '#10b981', // Emerald/Teal color inspired by the image
+                        'primary-dark': '#0f766e',
+                        'card-total': '#9333ea', // Purple for Total
+                        'card-unpaid': '#f97316', // Orange for Unpaid
+                        'card-pending': '#3b82f6', // Blue for Pending
+                        'card-paid': '#10b981', // Green for Paid/Completed
+                    },
+                },
+                fontFamily: {
+                    sans: ['Inter', 'sans-serif'],
+                },
+            }
+        }
+    </script>
+    <!-- Use Inter font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Light gray background for body */
+        }
+        /* Overriding the default background to be pure white for the content area */
+        .content-area {
+            background-color: #ffffff;
+        }
+        /* Hide number input spin arrows */
+        input[type='number']::-webkit-inner-spin-button,
+        input[type='number']::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type='number'] {
+            -moz-appearance: textfield;
+        }
+        /* Custom scrollbar for responsive table on small screens */
+        .table-responsive::-webkit-scrollbar {
+            height: 8px;
+        }
+        .table-responsive::-webkit-scrollbar-thumb {
+            background: #9ca3af;
+            border-radius: 4px;
+        }
+        .table-responsive::-webkit-scrollbar-track {
+            background: #e5e7eb;
+        }
+        /* Style for Modal Backdrop */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+            transition: opacity 0.3s ease-in-out;
+        }
+        /* Custom style for clickable status */
+        .status-clickable {
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .status-clickable:hover {
+            opacity: 0.8;
+            box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.5); /* Soft red shadow on hover */
+        }
+        /* Print styles for Invoice */
+        @media print {
+            body > * {
+                visibility: hidden;
+            }
+            #invoiceModal, #invoiceModal * {
+                visibility: visible;
+            }
+            #invoiceModal {
+                position: absolute;
+                left: 0;
+                top: 0;
+                display: block !important;
+                opacity: 1 !important;
+                background: white;
+                height: 100%;
+                width: 100%;
+                margin: 0;
+            }
+            #invoiceModal .modal-backdrop {
+                background: white;
+            }
+            #invoiceModal .bg-white {
+                box-shadow: none;
+                transform: none !important;
+            }
+            #invoiceContent {
+                padding: 20px;
+                margin: 0 auto;
+                max-width: 800px;
+            }
+            .no-print {
+                display: none;
+            }
+        }
+        /* Simple loading spinner */
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border-left-color: #fff;
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Main Application Container -->
+    <div id="app" class="flex-grow">
+        <!-- Views will be inserted here -->
+    </div>
+
+    <!-- Modal Container for Add/Edit Form -->
+    <div id="formModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop opacity-0" onclick="closeFormModal()">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg transform translate-y-4 transition-all duration-300" onclick="event.stopPropagation()">
+            <div class="p-6">
+                <h3 id="modalTitle" class="text-2xl font-bold text-gray-800 mb-6 text-center">Tambah Pelanggan Baru</h3>
+                <form id="customerForm">
+                    <input type="hidden" id="formMode" value="add">
+                    <input type="hidden" id="formId">
+
+                    <div class="space-y-4">
+                        <!-- Nama Server -->
+                        <div>
+                            <label for="server" class="block text-sm font-medium text-gray-700">Nama Server</label>
+                            <input type="text" id="server" name="server" required
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-teal focus:border-primary-teal">
+                        </div>
+                        <!-- IP Public -->
+                        <div>
+                            <label for="ip" class="block text-sm font-medium text-gray-700">IP Public</label>
+                            <input type="text" id="ip" name="ip" required
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-teal focus:border-primary-teal">
+                        </div>
+                        <!-- Tagihan -->
+                        <div>
+                            <label for="tagihan" class="block text-sm font-medium text-gray-700">Tagihan (cth: 300000)</label>
+                            <input type="number" id="tagihan" name="tagihan" required min="0"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-teal focus:border-primary-teal">
+                        </div>
+                        <!-- Lokasi VPS -->
+                        <div>
+                            <label for="lokasi" class="block text-sm font-medium text-gray-700">Lokasi VPS</label>
+                            <input type="text" id="lokasi" name="lokasi" required
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-teal focus:border-primary-teal">
+                        </div>
+                         <!-- Status Bayar -->
+                        <div>
+                            <label for="status" class="block text-sm font-medium text-gray-700">Status Bayar</label>
+                            <select id="status" name="status"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-teal focus:border-primary-teal">
+                                <option value="Sudah Bayar">LUNAS (Sudah Bayar)</option>
+                                <option value="Belum Bayar">PENDING (Belum Bayar)</option>
+                            </select>
+                        </div>
+                        <!-- Hapus: Kolom isian Paket di modal. Pertahankan input tersembunyi untuk struktur data lama -->
+                        <input type="hidden" id="paket" name="paket" value="">
+                        
+                        <!-- Telegram -->
+                        <div>
+                            <label for="telegram" class="block text-sm font-medium text-gray-700">Telegram</label>
+                            <input type="text" id="telegram" name="telegram" required
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-teal focus:border-primary-teal"
+                                placeholder="Username Telegram (cth: @riky_ardi)">
+                            <!-- Instruksi Onboarding Telegram -->
+                            <p class="mt-1 text-xs text-gray-500">
+                                ⚠️ **Penting:** Notifikasi tidak aktif, namun kolom ini digunakan untuk data pelanggan.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 flex justify-center space-x-3">
+                        <button type="button" onclick="closeFormModal()"
+                            class="px-4 py-2 bg-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-300 transition duration-150">
+                            Batal
+                        </button>
+                        <button type="submit"
+                            class="px-4 py-2 bg-primary-teal text-white font-medium rounded-lg hover:bg-primary-dark transition duration-150">
+                            Simpan Data
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1. Modal Konfirmasi Pembayaran (PENDING -> LUNAS) -->
+    <div id="paymentModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop opacity-0" onclick="closePaymentModal()">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm transform translate-y-4 transition-all duration-300" onclick="event.stopPropagation()">
+            <div class="p-6 text-center">
+                <h3 class="text-xl font-bold text-green-600 mb-3">Konfirmasi Pembayaran</h3>
+                <!-- Updated Paragraph to include amount -->
+                <p class="text-gray-700 mb-2">Anda akan menandai pembayaran untuk:</p>
+                <p class="font-semibold text-gray-800 text-lg mb-1" id="paymentServerName"></p>
+                <p class="font-bold text-red-600 text-xl mb-6" id="paymentAmount"></p>
+                <p class="text-gray-700 mb-6">sebagai <span class="font-bold text-green-600">LUNAS</span>. Lanjutkan?</p>
+
+                <input type="hidden" id="paymentConfirmId">
+                <div class="flex justify-center space-x-3">
+                    <button type="button" onclick="closePaymentModal()"
+                        class="px-4 py-2 bg-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-300 transition duration-150">
+                        Batal
+                    </button>
+                    <button type="button" onclick="confirmPayment()"
+                        class="px-4 py-2 bg-green-500 text-white font-medium rounded-lg hover:bg-green-600 transition duration-150">
+                        Ya, Konfirmasi LUNAS
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Modal Konfirmasi Pembatalan Pembayaran (LUNAS -> PENDING) -->
+    <div id="cancelPaymentModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop opacity-0" onclick="closeCancelPaymentModal()">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm transform translate-y-4 transition-all duration-300" onclick="event.stopPropagation()">
+            <div class="p-6 text-center">
+                <h3 class="text-xl font-bold text-red-600 mb-3">Batalkan Pembayaran</h3>
+                <p class="text-gray-700 mb-6">Anda akan membatalkan status pembayaran untuk **<span id="cancelPaymentServerName" class="font-semibold"></span>**. Status akan berubah menjadi **PENDING**.</p>
+                <input type="hidden" id="cancelPaymentConfirmId">
+                <div class="flex justify-center space-x-3">
+                    <button type="button" onclick="closeCancelPaymentModal()"
+                        class="px-4 py-2 bg-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-300 transition duration-150">
+                        Batal
+                    </button>
+                    <button type="button" onclick="confirmCancelPayment()"
+                        class="px-4 py-2 bg-red-500 text-white font-medium rounded-lg hover:bg-red-600 transition duration-150">
+                        Ya, Ubah ke PENDING
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Modal Konfirmasi Logout -->
+    <div id="logoutModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop opacity-0" onclick="closeLogoutModal()">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm transform translate-y-4 transition-all duration-300" onclick="event.stopPropagation()">
+            <div class="p-6 text-center">
+                <h3 class="text-xl font-bold text-primary-dark mb-3">Konfirmasi Logout</h3>
+                <p class="text-gray-700 mb-6">Apakah Anda yakin ingin keluar dari sesi manajemen?</p>
+                <div class="flex justify-center space-x-3">
+                    <button type="button" onclick="closeLogoutModal()"
+                        class="px-4 py-2 bg-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-300 transition duration-150">
+                        Batal
+                    </button>
+                    <button id="confirmLogoutButton" type="button" 
+                        class="px-4 py-2 bg-red-500 text-white font-medium rounded-lg hover:bg-red-600 transition duration-150">
+                        Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 4. Modal Konfirmasi Hapus -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop opacity-0" onclick="closeDeleteModal()">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm transform translate-y-4 transition-all duration-300" onclick="event.stopPropagation()">
+            <div class="p-6 text-center">
+                <h3 class="text-xl font-bold text-red-600 mb-3">Konfirmasi Hapus Data</h3>
+                <p class="text-gray-700 mb-6">Apakah Anda yakin ingin menghapus data pelanggan **<span id="deleteServerName" class="font-semibold"></span>** secara permanen?</p>
+                <input type="hidden" id="deleteConfirmId">
+                <div class="flex justify-center space-x-3">
+                    <button type="button" onclick="closeDeleteModal()"
+                        class="px-4 py-2 bg-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-300 transition duration-150">
+                        Batal
+                    </button>
+                    <button type="button" onclick="confirmDelete()"
+                        class="px-4 py-2 bg-red-500 text-white font-medium rounded-lg hover:bg-red-600 transition duration-150">
+                        Ya, Hapus Data
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. Modal Konfirmasi Reset Status -->
+    <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop opacity-0" onclick="closeResetModal()">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm transform translate-y-4 transition-all duration-300" onclick="event.stopPropagation()">
+            <div class="p-6 text-center">
+                <h3 class="text-xl font-bold text-red-600 mb-3">Konfirmasi Reset Massal</h3>
+                <p class="text-gray-700 mb-6">Apakah Anda yakin ingin mengatur ulang semua status pembayaran menjadi **PENDING**?</p>
+                <div class="flex justify-center space-x-3">
+                    <button type="button" onclick="closeResetModal()"
+                        class="px-4 py-2 bg-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-300 transition duration-150">
+                        Batal
+                    </button>
+                    <button type="button" onclick="confirmResetStatus()"
+                        class="px-4 py-2 bg-red-500 text-white font-medium rounded-lg hover:bg-red-600 transition duration-150">
+                        Ya, Reset Semua
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 6. Modal Backup / Restore Data (Copy/Paste) -->
+    <!-- Updated: Smaller max-width on mobile, added scroll, fixed close button -->
+    <div id="backupRestoreModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop opacity-0" onclick="closeModal(backupRestoreModal)">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm sm:max-w-2xl transform translate-y-4 transition-all duration-300 flex flex-col max-h-[90vh]" onclick="event.stopPropagation()">
+            <!-- Scrollable Content Area -->
+            <div class="p-6 overflow-y-auto"> 
+                <h3 class="text-2xl font-bold text-primary-dark mb-4 text-center">Backup & Restore Data</h3>
+                <p class="text-gray-600 mb-6 text-center">Gunakan mode *copy-paste* JSON untuk memindahkan data antar browser/perangkat atau membuat cadangan.</p>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Backup Section -->
+                    <div class="p-4 border border-gray-200 rounded-lg text-left">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-3">1. Backup (Salin Data)</h4>
+                        <p class="text-sm text-gray-500 mb-3">Salin teks JSON ini untuk cadangan.</p>
+                        <textarea id="backupDataArea" rows="8" readonly class="w-full p-2 border border-gray-300 bg-gray-50 rounded-lg text-xs font-mono"></textarea>
+                        <button onclick="copyBackupData()"
+                            class="w-full mt-2 flex items-center justify-center bg-yellow-500 text-white px-5 py-2 rounded-lg font-medium shadow-md hover:bg-yellow-600 transition duration-300">
+                            <svg class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 4l4-4m-4 4l-4-4m4 4V4" /></svg>
+                            Salin JSON ke Clipboard
+                        </button>
+                    </div>
+
+                    <!-- Restore Section -->
+                    <div class="p-4 border border-gray-200 rounded-lg text-left">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-3">2. Restore (Tempel Data)</h4>
+                        <p class="text-sm text-gray-500 mb-3">Tempel JSON cadangan di bawah ini dan klik Restore.</p>
+                        <textarea id="restoreDataArea" rows="8" placeholder="Tempel data JSON di sini..."
+                            class="w-full p-2 border border-gray-300 rounded-lg text-xs font-mono"></textarea>
+                        <button onclick="restoreData()"
+                            class="w-full mt-2 flex items-center justify-center bg-blue-500 text-white px-5 py-2 rounded-lg font-medium shadow-md hover:bg-blue-600 transition duration-300">
+                            <svg class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                            Unggah & Restore Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+             <!-- Sticky Footer with Close Button - Always visible -->
+            <div class="p-4 border-t border-gray-200 bg-gray-50 rounded-b-xl text-center sticky bottom-0"> 
+                 <button type="button" onclick="closeModal(backupRestoreModal)"
+                    class="px-4 py-2 bg-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-300 transition duration-150">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. Modal Invoice -->
+    <!-- Updated: Smaller max-width on mobile, ensure close button visible, added scroll -->
+    <div id="invoiceModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop opacity-0" onclick="closeModal(invoiceModal)">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm sm:max-w-4xl transform translate-y-4 transition-all duration-300 flex flex-col max-h-[90vh]" onclick="event.stopPropagation()">
+            <!-- Scrollable Content Area -->
+            <div class="p-6 overflow-y-auto"> 
+                <div id="invoiceContent" class="p-4 sm:p-8">
+                    <!-- Dynamic Invoice Content will be inserted here -->
+                </div>
+            </div>
+             <!-- Sticky Footer with Close Button - Always visible -->
+            <div class="p-4 border-t border-gray-200 bg-gray-50 rounded-b-xl flex flex-col sm:flex-row justify-center sm:justify-end space-y-2 sm:space-y-0 sm:space-x-3 no-print sticky bottom-0">
+                <button type="button" onclick="window.print()"
+                    class="px-4 py-2 bg-gray-400 text-white font-medium rounded-lg hover:bg-gray-500 transition duration-150">
+                    <svg class="h-5 w-5 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m0 0v2a2 2 0 002 2h4a2 2 0 002-2v-2m4-12H9a2 2 0 00-2 2v4h10V5a2 2 0 00-2-2z" /></svg>
+                    Cetak Invoice
+                </button>
+                <button type="button" onclick="closeModal(invoiceModal)"
+                    class="px-4 py-2 bg-primary-teal text-white font-medium rounded-lg hover:bg-primary-dark transition duration-150">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Message Modal (Used instead of alert() for simple messages) -->
+    <div id="messageModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop opacity-0" onclick="closeMessageModal()">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm transform translate-y-4 transition-all duration-300" onclick="event.stopPropagation()">
+            <div class="p-6 text-center">
+                <h3 class="text-xl font-bold text-primary-teal mb-3">Notifikasi</h3>
+                <p id="messageContent" class="text-gray-700 mb-6"></p>
+                <!-- Auto-closes via JS -->
+            </div>
+        </div>
+    </div>
+    <!-- End Message Modal -->
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- CONSTANTS AND GLOBAL STATE ---
+        const STORAGE_KEY = 'vps_dashboard_customer_data';
+        const FALLBACK_PAKET = 'Default Paket';
+        const AUTO_CLOSE_DELAY = 2000; // 2 seconds
+
+        // Security Configuration
+        const USERNAME = 'admin'; // Username for login
+        const SECURE_PASSWORD_HASH = '17929df5c4a5c48b2a59a7f34f2d7168c42b03d6d06d4e21a23862b5d4b533a9'; // SHA-256 of 'Rahasiaku19'
+        const SESSION_KEY = 'vps_user_authenticated';
+        const LAST_VIEW_KEY = 'vps_last_view';
+        const REMEMBER_ME_KEY = 'vps_remember_me';
+        const SAVED_USERNAME_KEY = 'vps_saved_username';
+        const SAVED_PASSWORD_HASH_KEY = 'vps_saved_password_hash';
+
+        // DOM Element References (Initialized in startApp)
+        let app, formModal, messageModal, paymentModal, cancelPaymentModal, logoutModal, deleteModal, backupRestoreModal, resetModal, invoiceModal;
+        let mobileMenuButton, mobileMenu; // Mobile menu elements
+
+        // Data State
+        let customerData;
+        let nextId;
+        let currentSearchQuery = '';
+        let currentStatusFilter = 'All'; // 'All', 'Belum Bayar', 'Sudah Bayar'
+
+        // --- UTILITY FUNCTIONS & CALCULATIONS (Moved to top for scope safety) ---
+
+        /**
+         * Calculates key metrics for the Dashboard Summary.
+         */
+        function calculateMetrics() {
+            const totalCustomers = customerData.length;
+            const paidCustomers = customerData.filter(c => c.status === 'Sudah Bayar').length;
+            const unpaidCustomers = customerData.filter(c => c.status === 'Belum Bayar').length;
+            
+            let totalTagihan = customerData.reduce((sum, c) => sum + parseRupiah(c.tagihan), 0);
+            let totalTagihanPaid = customerData
+                .filter(c => c.status === 'Sudah Bayar')
+                .reduce((sum, c) => sum + parseRupiah(c.tagihan), 0);
+            let totalTagihanPending = totalTagihan - totalTagihanPaid;
+
+            return {
+                totalCustomers,
+                paidCustomers,
+                unpaidCustomers,
+                totalTagihanFormatted: formatRupiah(totalTagihan),
+                totalTagihanPaidFormatted: formatRupiah(totalTagihanPaid),
+                totalTagihanPendingFormatted: formatRupiah(totalTagihanPending),
+                paidPercentage: totalCustomers > 0 ? ((paidCustomers / totalCustomers) * 100).toFixed(0) : 0,
+            };
+        }
+
+
+        /**
+         * Simulates SHA-256 hashing.
+         * Note: This is a mock function. In a real app, use Web Crypto API.
+         */
+        async function hashPassword(password) {
+            if (!password || password.length === 0) return '';
+            
+            // Returning the fixed secure hash for the specific password 'Rahasiaku19'
+            if (password === 'Rahasiaku19') {
+                return SECURE_PASSWORD_HASH; 
+            }
+            
+            // Fallback for demonstration (not actually secure SHA256)
+            let hash = 0;
+            for (let i = 0; i < password.length; i++) {
+                hash = ((hash << 5) - hash) + password.charCodeAt(i);
+                hash |= 0; 
+            }
+            return Math.abs(hash).toString(16).padStart(64, '0').slice(0, 64);
+        }
+
+        function saveDataToLocalStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(customerData));
+        }
+
+        function parseRupiah(rupiahString) {
+            if (typeof rupiahString !== 'string') return 0;
+            return parseInt(rupiahString.replace('Rp. ', '').replace(/\./g, ''), 10) || 0;
+        }
+
+        function formatRupiah(number) {
+            if (typeof number !== 'number') return 'Rp. 0';
+            return 'Rp. ' + number.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+        }
+        
+        
+        // --- GENERIC MODAL HANDLERS ---
+        
+        function showModal(modalElement) {
+            modalElement.style.display = 'flex';
+            document.body.style.overflow = 'hidden'; // Lock scroll
+            setTimeout(() => {
+                modalElement.classList.add('opacity-100');
+                // Ensure the modal content div exists before trying to access its classList
+                const modalContent = modalElement.querySelector(':scope > div'); // Select direct child div
+                if (modalContent) {
+                    modalContent.classList.remove('translate-y-4');
+                }
+            }, 10);
+        }
+
+        function closeModal(modalElement, callback = () => {}) {
+            modalElement.classList.remove('opacity-100');
+             // Ensure the modal content div exists before trying to access its classList
+            const modalContent = modalElement.querySelector(':scope > div'); // Select direct child div
+            if (modalContent) {
+                modalContent.classList.add('translate-y-4');
+            }
+            document.body.style.overflow = ''; // Unlock scroll
+            setTimeout(() => {
+                modalElement.style.display = 'none';
+                callback();
+            }, 300);
+        }
+
+
+        // Message Modal (for simple notifications) - NOW AUTO-CLOSING
+        function showMessageModal(message, autoClose = true) {
+            document.getElementById('messageContent').innerHTML = message;
+            showModal(messageModal);
+            if (autoClose) {
+                setTimeout(closeMessageModal, AUTO_CLOSE_DELAY);
+            }
+        }
+
+        function closeMessageModal() {
+            closeModal(messageModal);
+        }
+        
+        // --- SPECIFIC MODAL HANDLERS ---
+        
+        function showDeleteModal(id, serverName) {
+            document.getElementById('deleteConfirmId').value = id;
+            document.getElementById('deleteServerName').textContent = serverName;
+            showModal(deleteModal);
+        }
+
+        function closeDeleteModal() {
+            closeModal(deleteModal);
+        }
+        
+        function showResetModal() {
+            showModal(resetModal);
+        }
+
+        function closeResetModal() {
+            closeModal(resetModal);
+        }
+
+        function showFormModal(mode, data = {}) {
+            document.getElementById('customerForm').reset();
+            document.getElementById('formMode').value = mode;
+            document.getElementById('formId').value = data.id || '';
+            document.getElementById('modalTitle').textContent = mode === 'add' ? 'Tambah Pelanggan Baru' : `Edit Pelanggan #${data.id}`;
+
+            document.getElementById('server').value = data.server || '';
+            document.getElementById('ip').value = data.ip || '';
+            document.getElementById('tagihan').value = data.tagihan ? parseRupiah(data.tagihan) : '';
+            document.getElementById('lokasi').value = data.lokasi || '';
+            document.getElementById('status').value = data.status || 'Belum Bayar';
+            document.getElementById('paket').value = data.paket || FALLBACK_PAKET; // Hidden input
+            document.getElementById('telegram').value = data.telegram || '';
+
+            showModal(formModal);
+        }
+
+        function closeFormModal() {
+            closeModal(formModal, () => {
+                document.getElementById('customerForm').reset();
+            });
+        }
+        
+        // Updated showPaymentModal to include amount
+        function showPaymentModal(id, serverName, amount) {
+            document.getElementById('paymentConfirmId').value = id;
+            document.getElementById('paymentServerName').textContent = serverName;
+            document.getElementById('paymentAmount').textContent = amount; // Display the amount
+            showModal(paymentModal);
+        }
+
+
+        function closePaymentModal() {
+            closeModal(paymentModal);
+        }
+
+        function showCancelPaymentModal(id, serverName) {
+            document.getElementById('cancelPaymentConfirmId').value = id;
+            document.getElementById('cancelPaymentServerName').textContent = serverName;
+            showModal(cancelPaymentModal);
+        }
+
+        function closeCancelPaymentModal() {
+            closeModal(cancelPaymentModal);
+        }
+        
+        function showLogoutModal() {
+            showModal(logoutModal);
+            // Ensure button event listener is attached *after* modal is shown
+            const confirmBtn = document.getElementById('confirmLogoutButton');
+            if (confirmBtn) {
+                 confirmBtn.onclick = confirmLogout;
+            }
+        }
+
+
+        function closeLogoutModal() {
+            closeModal(logoutModal);
+        }
+        
+        // --- BACKUP / RESTORE HANDLERS ---
+        
+        function showBackupRestoreModal() {
+            const dataToBackup = {
+                metadata: {
+                    backupDate: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                    formatVersion: 1
+                },
+                data: customerData
+            };
+            
+            const dataJson = JSON.stringify(dataToBackup, null, 2);
+            document.getElementById('backupDataArea').value = dataJson;
+            document.getElementById('restoreDataArea').value = ''; // Clear restore area on open
+            showModal(backupRestoreModal);
+        }
+
+        function copyBackupData() {
+            const backupArea = document.getElementById('backupDataArea');
+            backupArea.select();
+            document.execCommand('copy');
+            showMessageModal('JSON data berhasil disalin!', true);
+        }
+
+        function restoreData() {
+            const restoreArea = document.getElementById('restoreDataArea');
+            const jsonText = restoreArea.value.trim();
+            if (!jsonText) {
+                showMessageModal('Area Restore kosong. Tempel data JSON untuk melanjutkan.', true);
+                return;
+            }
+
+            try {
+                const fullRestoredData = JSON.parse(jsonText);
+                let restoredArray = fullRestoredData.data || fullRestoredData;
+
+                if (Array.isArray(restoredArray) && restoredArray.every(item => item.id && item.server)) {
+                    // Update main data state
+                    customerData = restoredArray;
+                    saveDataToLocalStorage(); // Save restored data
+                    
+                    nextId = customerData.length > 0 ? Math.max(...customerData.map(c => c.id)) + 1 : 1;
+                    
+                    updateViews();
+                    showMessageModal(`Restore berhasil! ${customerData.length} data pelanggan dimuat.`, true);
+                    closeModal(backupRestoreModal);
+                } else {
+                    showMessageModal('Gagal restore: Format data JSON tidak valid.', true);
+                }
+            } catch (error) {
+                showMessageModal('Gagal restore: Data yang ditempelkan bukan JSON yang benar.', true);
+                console.error('Restore Error:', error);
+            }
+        }
+
+        // --- INVOICE LOGIC ---
+
+        function showInvoice(id) {
+            const customer = customerData.find(c => c.id === id);
+            if (!customer) return;
+
+            const invoiceContent = createInvoiceContent(customer);
+            document.getElementById('invoiceContent').innerHTML = invoiceContent;
+            showModal(invoiceModal);
+        }
+
+        function createInvoiceContent(customer) {
+            const today = new Date();
+            const invoiceDate = today.toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
+            
+            // Calculate Due Date: 1st of the next month
+            const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+            const dueDate = nextMonth.toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
+
+            const invoiceNumber = `INV-${today.getFullYear()}${(today.getMonth() + 1).toString().padStart(2, '0')}-${customer.id.toString().padStart(4, '0')}`;
+            const amountDue = customer.tagihan;
+            const isPaid = customer.status === 'Sudah Bayar';
+            const statusColor = isPaid ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+
+            return `
+                <div class="space-y-6">
+                    <!-- Header -->
+                    <div class="flex justify-between items-center border-b pb-4">
+                        <div>
+                            <h1 class="text-3xl font-bold text-gray-800">INVOICE</h1>
+                            <p class="text-sm text-gray-500">Nomor Faktur: ${invoiceNumber}</p>
+                        </div>
+                        <div class="text-right">
+                            <h2 class="text-xl font-bold text-primary-teal">PT. ESCOM SMART INDONESIA</h2>
+                            <p class="text-sm text-gray-600">Lampung Timur, prov. Lampung</p>
+                            <p class="text-sm text-gray-600">Email: billing@escomsmart.com</p>
+                        </div>
+                    </div>
+
+                    <!-- Details -->
+                    <div class="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                            <p class="font-semibold text-gray-700 mb-1">DITAGIHKAN KEPADA:</p>
+                            <p class="font-bold text-gray-900">${customer.server}</p>
+                            <p class="text-gray-600">IP: ${customer.ip}</p>
+                            <p class="text-gray-600">Lokasi: ${customer.lokasi}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-semibold text-gray-700 mb-1">RINCIAN:</p>
+                            <p>Tanggal Faktur: <span class="font-medium">${invoiceDate}</span></p>
+                            <p>Jatuh Tempo: <span class="font-medium">${dueDate}</span></p>
+                            <p class="mt-2">Status: <span class="px-3 py-1 text-xs font-semibold rounded-full ${statusColor}">${isPaid ? 'SUDAH BAYAR' : 'BELUM BAYAR'}</span></p>
+                        </div>
+                    </div>
+
+                    <!-- Items Table -->
+                    <div class="mt-8">
+                        <table class="w-full text-left table-auto border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50 border-b">
+                                    <th class="py-2 px-4 text-xs font-semibold uppercase text-gray-600">Deskripsi Layanan</th>
+                                    <th class="py-2 px-4 text-xs font-semibold uppercase text-gray-600 text-right w-1/4">Jumlah</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="border-b">
+                                    <td class="py-3 px-4 text-sm font-medium text-gray-800">Langganan VPS Server: ${customer.server}</td>
+                                    <td class="py-3 px-4 text-sm font-medium text-gray-800 text-right">${amountDue}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Total -->
+                    <div class="flex justify-end mt-8">
+                        <div class="w-full md:w-1/2 space-y-2">
+                            <div class="flex justify-between text-sm text-gray-700">
+                                <span class="font-medium">Subtotal:</span>
+                                <span>${amountDue}</span>
+                            </div>
+                            <div class="flex justify-between text-sm text-gray-700 border-t pt-2">
+                                <span class="font-medium">Pajak (0%):</span>
+                                <span>Rp. 0</span>
+                            </div>
+                            <div class="flex justify-between text-xl font-bold text-gray-900 border-t border-primary-dark pt-3">
+                                <span>TOTAL TAGIHAN:</span>
+                                <span>${amountDue}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Footer Note -->
+                    <div class="mt-10 text-center text-xs text-gray-500 border-t pt-4">
+                        Terima kasih telah menggunakan layanan dari PT. Escom Smart Indonesia. Pembayaran harus dilakukan sebelum tanggal jatuh tempo.
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- CRUD & LOGIC ---
+
+        function handleFormSubmit(event) {
+            event.preventDefault();
+
+            const formMode = document.getElementById('formMode').value;
+            const tagihanValue = parseInt(document.getElementById('tagihan').value, 10);
+
+            const formData = {
+                server: document.getElementById('server').value,
+                ip: document.getElementById('ip').value,
+                tagihan: formatRupiah(tagihanValue),
+                lokasi: document.getElementById('lokasi').value,
+                status: document.getElementById('status').value,
+                paket: document.getElementById('paket').value,
+                telegram: document.getElementById('telegram').value,
+            };
+
+            if (formMode === 'add') {
+                const newCustomer = {
+                    id: nextId++,
+                    ...formData
+                };
+                customerData.unshift(newCustomer); // Add new customer to the top
+                showMessageModal(`Data berhasil ditambahkan.`, true);
+            } else if (formMode === 'edit') {
+                const formId = parseInt(document.getElementById('formId').value);
+                const index = customerData.findIndex(c => c.id === formId);
+
+                if (index !== -1) {
+                    customerData[index] = { ...customerData[index], ...formData };
+                    showMessageModal(`Data berhasil diperbarui.`, true);
+                }
+            }
+            
+            saveDataToLocalStorage();
+            closeFormModal();
+            updateViews();
+        }
+
+        function confirmDelete() {
+            const id = parseInt(document.getElementById('deleteConfirmId').value);
+            const index = customerData.findIndex(c => c.id === id);
+            
+            closeDeleteModal();
+
+            if (index !== -1) {
+                const deletedServerName = customerData[index].server;
+                customerData = customerData.filter(c => c.id !== id);
+                saveDataToLocalStorage();
+                updateViews();
+                showMessageModal(`Data pelanggan '${deletedServerName}' berhasil dihapus.`, true);
+            } else {
+                 showMessageModal(`Gagal menghapus data. Data tidak ditemukan.`, true);
+            }
+        }
+        
+        function deleteCustomer(id, serverName) {
+            showDeleteModal(id, serverName);
+        }
+        
+        // 1. Function dipanggil saat tombol LUNAS di modal diklik
+        function confirmPayment() {
+            const id = parseInt(document.getElementById('paymentConfirmId').value);
+            const index = customerData.findIndex(c => c.id === id);
+
+            closePaymentModal(); 
+
+            if (index !== -1 && customerData[index].status === 'Belum Bayar') {
+                customerData[index].status = 'Sudah Bayar';
+                saveDataToLocalStorage();
+                let notifStatus = 'LUNAS (Data berhasil diperbarui.)';
+                
+                updateViews();
+                showMessageModal(notifStatus, true);
+            } else {
+                showMessageModal(`Gagal mengonfirmasi. Status sudah LUNAS atau data tidak ditemukan.`, true);
+            }
+        }
+
+        // 2. Function dipanggil saat tombol PENDING di modal diklik
+        function confirmCancelPayment() {
+            const id = parseInt(document.getElementById('cancelPaymentConfirmId').value);
+            const index = customerData.findIndex(c => c.id === id);
+
+            closeCancelPaymentModal(); 
+
+            if (index !== -1 && customerData[index].status === 'Sudah Bayar') {
+                customerData[index].status = 'Belum Bayar';
+                saveDataToLocalStorage();
+                updateViews();
+                showMessageModal(`Status diubah menjadi PENDING.`, true); 
+            } else {
+                showMessageModal(`Gagal membatalkan. Status sudah PENDING atau data tidak ditemukan.`, true);
+            }
+        }
+        
+        function confirmLogout() {
+            sessionStorage.removeItem(SESSION_KEY);
+            closeLogoutModal();
+            switchView('login');
+        }
+
+        function confirmResetStatus() {
+            closeResetModal();
+            let resetCount = 0;
+            const today = new Date();
+            const currentMonthYear = `${today.getMonth()}-${today.getFullYear()}`;
+            
+            customerData.forEach(customer => {
+                if (customer.status === 'Sudah Bayar') {
+                    customer.status = 'Belum Bayar';
+                    resetCount++;
+                }
+            });
+
+            if (resetCount > 0) {
+                saveDataToLocalStorage();
+                updateViews();
+                showMessageModal(`Reset berhasil! ${resetCount} pelanggan diubah menjadi PENDING.`, true);
+            } else {
+                 showMessageModal(`Semua pelanggan sudah berstatus PENDING.`, true);
+            }
+        }
+
+        function updateViews() {
+            const currentView = sessionStorage.getItem(LAST_VIEW_KEY) || 'dashboard';
+            if (currentView === 'data') {
+                renderTable();
+            } else if (currentView === 'dashboard') {
+                switchView('dashboard');
+            }
+        }
+
+        // Updated togglePaymentStatus to pass amount
+        function togglePaymentStatus(id) {
+            const customer = customerData.find(c => c.id === id);
+            if (!customer) return;
+
+            if (customer.status === 'Belum Bayar') {
+                showPaymentModal(customer.id, customer.server, customer.tagihan); // Pass amount
+            } else {
+                showCancelPaymentModal(customer.id, customer.server);
+            }
+        }
+
+
+        function resetMonthlyStatus() {
+            const today = new Date();
+            const currentDay = today.getDate(); 
+            const currentMonthYear = `${today.getMonth()}-${today.getFullYear()}`;
+
+            const lastResetAuto = localStorage.getItem('lastResetMonth');
+            
+            if (currentDay === 1 && lastResetAuto !== currentMonthYear) {
+                let resetCount = 0;
+                customerData.forEach(customer => {
+                    if (customer.status === 'Sudah Bayar') {
+                        customer.status = 'Belum Bayar';
+                        resetCount++;
+                    }
+                });
+
+                if (resetCount > 0) {
+                    localStorage.setItem('lastResetMonth', currentMonthYear);
+                    saveDataToLocalStorage();
+                    showMessageModal(`[Reset Otomatis] Status pembayaran dari ${resetCount} pelanggan telah diatur ulang.`, true);
+                    updateViews();
+                }
+            }
+        }
+
+        // --- RENDERING FUNCTIONS ---
+
+        function renderTable() {
+            const tableBody = document.getElementById('customerTableBody');
+            
+            if (!tableBody) return;
+
+            const filteredData = customerData.filter(item => {
+                const searchMatch = item.server.toLowerCase().includes(currentSearchQuery.toLowerCase()) ||
+                                  // item.lokasi.toLowerCase().includes(currentSearchQuery.toLowerCase()) || // Location no longer in main table
+                                  item.ip.includes(currentSearchQuery);
+                                  
+                const statusMatch = currentStatusFilter === 'All' || 
+                                    (currentStatusFilter === 'Belum Bayar' && item.status === 'Belum Bayar') ||
+                                    (currentStatusFilter === 'Sudah Bayar' && item.status === 'Sudah Bayar');
+                                    
+                return searchMatch && statusMatch;
+            });
+
+            let html = '';
+            
+            filteredData.forEach((item, index) => {
+                const isPaid = item.status === 'Sudah Bayar';
+                const statusLabel = isPaid ? 'LUNAS' : 'PENDING';
+                const statusColor = isPaid ? 'bg-green-500 text-white' : 'bg-red-500 text-white';
+                const statusAction = `onclick="togglePaymentStatus(${item.id})"`; 
+                const statusClass = 'status-clickable shadow-md'; 
+
+                const editIcon = `<svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-7-3L18.5 2.5a2.121 2.121 0 013 3L12 15M13 10l-2-2"/></svg>`;
+                const deleteIcon = `<svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>`;
+                const telegramIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="h-4 w-4" viewBox="0 0 16 16"><path d="M16 8A8 8 0 1 0 0 8a8 8 0 0 0 16 0ZM7.555 12.445l-3.333-2.148a.498.498 0 0 1-.002-.82l9-4.5a.6.6 0 0 1 .775.642L10.59 11.514l-2.028 2.378a.497.497 0 0 1-.806-.118zM8.336 9.386l2.193-2.193.818-.818a.634.634 0 0 1 .843.042l-5.694 2.847z"/></svg>`;
+
+                // Clean username for the link (remove @)
+                const telegramUsernameClean = item.telegram ? item.telegram.replace(/^@/, '') : '';
+                const telegramLink = telegramUsernameClean ? `https://t.me/${telegramUsernameClean}` : '#'; // Link if username exists
+                const telegramButtonDisabled = !telegramUsernameClean ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-dark';
+
+                html += `
+                <tr class="border-b hover:bg-gray-50 text-gray-700 text-xs sm:text-sm">
+                    <td class="px-2 py-3 sm:px-6 font-semibold">${index + 1}</td>
+                    <td class="px-2 py-3 sm:px-6 font-medium">${item.server}</td>
+                    <td class="px-2 py-3 sm:px-6">${item.ip}</td>
+                    <td class="px-2 py-3 sm:px-6">
+                        <span ${statusAction} class="px-3 py-1 text-xs font-semibold rounded-full ${statusColor} ${statusClass}">
+                            ${statusLabel}
+                        </span>
+                    </td>
+                    <td class="px-2 py-3 sm:px-6">
+                         <!-- Telegram Chat Button - Fixed href and removed target blank -->
+                         <a href="${telegramLink}" rel="noopener noreferrer" title="Chat Telegram" 
+                            class="inline-flex items-center justify-center bg-primary-teal text-white px-3 py-1.5 rounded-lg text-xs font-medium transition duration-150 shadow-md ${telegramButtonDisabled}" 
+                            ${!telegramUsernameClean ? 'onclick="event.preventDefault(); showMessageModal(\'Username Telegram tidak valid.\')"' : ''}>
+                            ${telegramIcon}
+                            <span class="ml-1 hidden sm:inline">Chat</span>
+                         </a>
+                    </td>
+                    <td class="px-2 py-3 sm:px-6 font-medium text-red-600">${item.tagihan}</td>
+                    <td class="px-2 py-3 sm:px-6 space-x-2 whitespace-nowrap flex items-center">
+                        <!-- INVOICE Button -->
+                        <button onclick="showInvoice(${item.id})" title="Lihat Invoice"
+                            class="flex items-center text-xs bg-blue-500 text-white px-3 py-1.5 rounded-lg font-medium hover:bg-blue-600 transition duration-150 shadow-md">
+                            Lihat Invoice
+                        </button>
+                        <!-- Edit Button -->
+                        <button onclick="showEditModal(${item.id})" title="Edit"
+                                class="text-primary-teal hover:text-primary-dark transition duration-150 p-1 rounded-full hover:bg-gray-100">
+                            ${editIcon}
+                        </button>
+                        <!-- Hapus Button -->
+                        <button onclick="deleteCustomer(${item.id}, '${item.server}')" title="Hapus"
+                                class="text-red-500 hover:text-red-700 transition duration-150 p-1 rounded-full hover:bg-gray-100">
+                            ${deleteIcon}
+                        </button>
+                    </td>
+                </tr>
+                `;
+            });
+
+            tableBody.innerHTML = html;
+        }
+
+        // --- AUTH & VIEW SWITCHING ---
+
+        async function simulateLogin(event) {
+            event.preventDefault();
+            const loginButton = event.target.querySelector('button[type="submit"]');
+            const originalButtonContent = loginButton.innerHTML; // Simpan konten asli
+            loginButton.disabled = true;
+            loginButton.innerHTML = `<div class="spinner mx-auto"></div>`; // Tampilkan spinner
+
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const rememberMe = document.getElementById('rememberMe').checked;
+            const loginMessage = document.getElementById('loginMessage');
+            loginMessage.textContent = ''; // Hapus pesan error sebelumnya
+
+            try {
+                // Simulate network delay for hashing (optional, for visual effect)
+                await new Promise(resolve => setTimeout(resolve, 500)); 
+
+                const enteredHash = await hashPassword(password);
+                
+                if (username === USERNAME && enteredHash === SECURE_PASSWORD_HASH) {
+                    sessionStorage.setItem(SESSION_KEY, 'true');
+
+                    if (rememberMe) {
+                        localStorage.setItem(REMEMBER_ME_KEY, 'true');
+                        localStorage.setItem(SAVED_USERNAME_KEY, username);
+                        localStorage.setItem(SAVED_PASSWORD_HASH_KEY, enteredHash); 
+                    } else {
+                        localStorage.removeItem(REMEMBER_ME_KEY);
+                        localStorage.removeItem(SAVED_USERNAME_KEY);
+                        localStorage.removeItem(SAVED_PASSWORD_HASH_KEY);
+                    }
+
+                    showSuccessMessageAndRedirect('Login Berhasil!', 'Dashboard');
+                    return; // Important: exit after success
+                } else {
+                    loginMessage.textContent = 'Username atau Password salah.';
+                    sessionStorage.removeItem(SESSION_KEY);
+                }
+            } catch (error) {
+                console.error("Login error:", error);
+                loginMessage.textContent = 'Terjadi kesalahan saat login.';
+            } finally {
+                // Kembalikan tombol ke keadaan semula jika tidak redirect
+                if (sessionStorage.getItem(SESSION_KEY) !== 'true') {
+                    loginButton.disabled = false;
+                    loginButton.innerHTML = originalButtonContent;
+                }
+            }
+        }
+        
+        function showSuccessMessageAndRedirect(message, redirectTo) {
+            document.getElementById('app').innerHTML = `
+                <div class="flex items-center justify-center min-h-screen bg-gray-100 p-4">
+                    <div class="bg-white p-8 rounded-xl shadow-2xl text-center">
+                        <svg class="w-16 h-16 text-primary-teal mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        <h3 class="text-2xl font-bold text-primary-teal mb-2">${message}</h3>
+                        <p class="text-gray-600">Mengarahkan ke ${redirectTo}...</p>
+                    </div>
+                </div>
+            `;
+            setTimeout(() => {
+                 switchView(redirectTo.toLowerCase());
+            }, AUTO_CLOSE_DELAY); 
+        }
+
+        function showEditModal(id) {
+            const customer = customerData.find(c => c.id === id);
+            if (customer) {
+                const editData = { ...customer };
+                showFormModal('edit', editData);
+            }
+        }
+
+        function checkAuthAndSwitchView() {
+            if (sessionStorage.getItem(SESSION_KEY) === 'true') {
+                const lastView = sessionStorage.getItem(LAST_VIEW_KEY) || 'dashboard';
+                switchView(lastView);
+            } else {
+                switchView('login');
+            }
+        }
+
+        function switchView(view) {
+            app.innerHTML = ''; // Clear previous view
+
+            // Save view state (only for authenticated views)
+            if (view !== 'login') {
+                sessionStorage.setItem(LAST_VIEW_KEY, view);
+            }
+            
+            // Update current view state
+            app.dataset.currentView = view;
+
+            if (view === 'login') {
+                app.innerHTML = createLoginView();
+                document.body.classList.add('bg-gray-100');
+                
+                // Add event listener for dynamic form
+                const loginForm = document.getElementById('loginForm');
+                if (loginForm) {
+                     loginForm.addEventListener('submit', simulateLogin);
+                     
+                     // Handle Remember Me (Auto-fill)
+                     const savedUsername = localStorage.getItem(SAVED_USERNAME_KEY);
+                     const rememberMeChecked = localStorage.getItem(REMEMBER_ME_KEY) === 'true';
+                     
+                     if (savedUsername) {
+                         document.getElementById('username').value = savedUsername;
+                         document.getElementById('password').value = '********'; // Placeholder password
+                         document.getElementById('rememberMe').checked = rememberMeChecked;
+                         document.getElementById('username').focus();
+                     }
+                }
+            } else if (view === 'dashboard') {
+                app.innerHTML = createDashboardWrapper(createDashboardSummaryView());
+                document.body.classList.remove('bg-gray-100');
+                
+                // Run background logic after view is stable
+                setTimeout(() => {
+                    resetMonthlyStatus(); // Check for monthly reset
+                    setupMobileMenu(); // Setup mobile menu toggle
+                }, 0);
+            } else if (view === 'data') { 
+                app.innerHTML = createDashboardWrapper(createDataView());
+                document.body.classList.remove('bg-gray-100');
+
+                // Attach event listeners after view is rendered
+                setTimeout(() => {
+                    document.getElementById('searchCustomer').addEventListener('input', (e) => {
+                        currentSearchQuery = e.target.value;
+                        renderTable();
+                    });
+                    document.getElementById('customerForm').addEventListener('submit', handleFormSubmit);
+                    
+                    // Attach filter listeners
+                    document.getElementById('filterAll').addEventListener('click', () => { setStatusFilter('All'); renderTable(); });
+                    document.getElementById('filterPending').addEventListener('click', () => { setStatusFilter('Belum Bayar'); renderTable(); });
+                    document.getElementById('filterPaid').addEventListener('click', () => { setStatusFilter('Sudah Bayar'); renderTable(); });
+
+
+                    // Set initial filter button state
+                    setStatusFilter(currentStatusFilter);
+                    
+                    setupMobileMenu(); // Setup mobile menu toggle
+                    renderTable(); // Initial table render for data view
+                }, 0);
+            }
+        }
+        
+        function setStatusFilter(filter) {
+            currentStatusFilter = filter;
+            
+            document.querySelectorAll('.filter-button').forEach(btn => {
+                btn.classList.remove('bg-gray-400', 'text-white');
+                btn.classList.add('bg-gray-200', 'text-gray-700');
+            });
+
+            let activeBtnId;
+            if (filter === 'All') activeBtnId = 'filterAll';
+            else if (filter === 'Belum Bayar') activeBtnId = 'filterPending';
+            else if (filter === 'Sudah Bayar') activeBtnId = 'filterPaid';
+
+            const activeBtn = document.getElementById(activeBtnId);
+            if (activeBtn) {
+                 activeBtn.classList.remove('bg-gray-200', 'text-gray-700');
+                 activeBtn.classList.add('bg-gray-400', 'text-white');
+            }
+        }
+        
+        // --- Mobile Menu Toggle ---
+        function setupMobileMenu() {
+            mobileMenuButton = document.getElementById('mobile-menu-button');
+            mobileMenu = document.getElementById('mobile-menu');
+            if (mobileMenuButton && mobileMenu) {
+                mobileMenuButton.onclick = () => {
+                    mobileMenu.classList.toggle('hidden');
+                    // Toggle icons (optional, for better UX)
+                    mobileMenuButton.querySelectorAll('svg').forEach(svg => svg.classList.toggle('hidden'));
+                };
+            }
+        }
+
+        // --- View HTML Generators ---
+
+        function createLoginView() {
+            return `
+                <div class="flex items-center justify-center min-h-screen bg-gray-100 p-4">
+                    <div class="w-full max-w-md bg-white rounded-xl shadow-2xl overflow-hidden">
+                        <div class="px-8 py-10">
+                            <div class="flex items-center justify-center mb-6">
+                                <svg class="w-8 h-8 text-primary-teal mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14v6m-3-3h6M6 10h2a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v2a2 2 0 002 2zm10 0h2a2 2 0 002-2V6a2 2 0 00-2-2h-2a2 2 0 00-2 2v2a2 2 0 002 2z"></path></svg>
+                                <h2 class="text-3xl font-bold text-gray-800">Management Cloud</h2> <!-- Title Updated -->
+                            </div>
+                            <p class="text-center text-gray-600 mb-8">Masuk ke Dashboard Manajemen Anda</p>
+
+                            <form id="loginForm">
+                                <div class="mb-5">
+                                    <label for="username" class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+                                    <input type="text" id="username" name="username" required
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary-teal focus:border-primary-teal transition duration-150"
+                                        placeholder="Masukkan username Anda">
+                                </div>
+                                <div class="mb-3">
+                                    <label for="password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                                    <input type="password" id="password" name="password" required
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary-teal focus:border-primary-teal transition duration-150"
+                                        placeholder="Masukkan password Anda">
+                                </div>
+                                
+                                <div class="flex justify-between items-center mb-6">
+                                    <div class="flex items-center">
+                                        <input id="rememberMe" name="rememberMe" type="checkbox" class="h-4 w-4 text-primary-teal focus:ring-primary-teal border-gray-300 rounded">
+                                        <label for="rememberMe" class="ml-2 block text-sm text-gray-900">
+                                            Ingat Saya
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <p id="loginMessage" class="text-center text-sm text-red-600 mb-4"></p>
+
+                                <button type="submit"
+                                    class="w-full bg-primary-teal text-white py-3 rounded-lg font-semibold text-lg shadow-lg hover:bg-primary-dark transition duration-300 transform hover:scale-[1.01] flex items-center justify-center">
+                                    Login
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // --- DASHBOARD SUMMARY VIEW ---
+        function createDashboardSummaryView() {
+            const metrics = calculateMetrics();
+            const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+            
+            return `
+                <!-- Background putih penuh -->
+                <div class="rounded-xl p-6 md:p-8 content-area">
+                    <div class="flex justify-between items-center mb-6 border-b pb-4">
+                        <h1 class="text-xl md:text-2xl font-bold text-gray-900">Dashboard</h1>
+                        <div class="text-sm text-gray-500">${today}</div>
+                    </div>
+
+                    <!-- Welcome Card/Banner (Background putih solid) -->
+                    <div class="bg-white p-6 rounded-xl border border-gray-200 mb-8 flex flex-col items-start shadow-lg">
+                        <h2 class="text-xl font-bold text-gray-800">Selamat Datang di Dashboard Management Cloud!</h2>
+                        <p class="text-gray-600 text-sm mt-2">Lihat status pembayaran dan kinerja pelanggan Anda secara cepat. Total pelanggan aktif saat ini: ${metrics.totalCustomers} orang.</p>
+                    </div>
+
+                    <!-- Metric Cards -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                        
+                        <!-- Total Pelanggan -->
+                        <div class="p-4 rounded-xl shadow-lg text-white bg-card-total">
+                            <p class="text-sm font-medium opacity-80">Total Pelanggan</p>
+                            <p class="text-3xl font-bold mt-1">${metrics.totalCustomers}</p>
+                            <p class="text-xs mt-1 opacity-70">Pelanggan Aktif</p>
+                        </div>
+
+                        <!-- Tagihan Belum Bayar -->
+                        <div class="p-4 rounded-xl shadow-lg text-white bg-card-unpaid">
+                            <p class="text-sm font-medium opacity-80">Tagihan Belum Bayar</p>
+                            <p class="text-lg md:text-xl font-bold mt-1">${metrics.totalTagihanPendingFormatted}</p>
+                            <p class="text-xs mt-1 opacity-70">${metrics.unpaidCustomers} Pelanggan Tertunda</p>
+                        </div>
+
+                        <!-- Total Tagihan LUNAS -->
+                        <div class="p-4 rounded-xl shadow-lg text-white bg-card-paid">
+                            <p class="text-sm font-medium opacity-80">Total Tagihan LUNAS</p>
+                            <p class="text-lg md:text-xl font-bold mt-1">${metrics.totalTagihanPaidFormatted}</p>
+                            <p class="text-xs mt-1 opacity-70">${metrics.paidCustomers} Pelanggan Sudah Bayar</p>
+                        </div>
+
+                        <!-- Tingkat Pembayaran -->
+                        <div class="p-4 rounded-xl shadow-lg text-white bg-card-pending">
+                            <p class="text-sm font-medium opacity-80">Tingkat Pembayaran</p>
+                            <p class="text-3xl font-bold mt-1">${metrics.paidPercentage}%</p>
+                            <p class="text-xs mt-1 opacity-70">Dibanding Total Pelanggan</p>
+                        </div>
+
+                    </div>
+                    
+                    <!-- Quick Actions -->
+                    <div class="mt-8">
+                        <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">Aksi Cepat</h3>
+                        <div class="flex flex-wrap gap-4">
+                            <button onclick="switchView('data');"
+                                class="flex items-center bg-primary-teal text-white px-4 py-2 rounded-lg font-medium shadow-md hover:bg-primary-dark transition duration-300">
+                                <svg class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
+                                Lihat Daftar Pelanggan
+                            </button>
+                            <button onclick="showFormModal('add')"
+                                class="flex items-center bg-blue-600 text-white px-4 py-2 rounded-lg font-medium shadow-md hover:bg-blue-700 transition duration-300">
+                                <svg class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                                Tambah Pelanggan Baru
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        // --- END DASHBOARD SUMMARY VIEW ---
+
+
+        function createDataView() {
+            return `
+                <!-- Background putih penuh -->
+                <div class="rounded-xl p-4 md:p-8 content-area">
+
+                    <h1 class="text-2xl md:text-3xl font-bold text-gray-900 mb-6">Daftar Pelanggan</h1>
+
+                    <!-- Action Bar: Add Button, Reset Button, Backup Button and Search/Filter -->
+                    <div class="flex flex-col md:flex-row justify-between items-start mb-6 space-y-4 md:space-y-0 md:space-x-4">
+                        
+                        <!-- Left Block: Actions (Responsive) -->
+                        <div class="flex gap-2 w-full md:w-auto">
+                            <button onclick="showFormModal('add')" title="Tambah Pelanggan"
+                                class="flex items-center justify-center bg-primary-teal text-white px-3 sm:px-4 py-2.5 rounded-xl font-medium shadow-md hover:bg-primary-dark transition duration-300">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                                <span class="hidden sm:inline ml-2">Add New</span>
+                            </button>
+                            
+                            <!-- Reset Status Button -->
+                            <button onclick="showResetModal()" title="Reset Status"
+                                class="flex items-center justify-center bg-red-500 text-white px-3 sm:px-4 py-2.5 rounded-xl font-medium shadow-md hover:bg-red-600 transition duration-300">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                                <span class="hidden sm:inline ml-2">Reset</span>
+                            </button>
+
+                            <!-- Backup/Restore Button -->
+                            <button onclick="showBackupRestoreModal()" title="Backup / Restore"
+                                class="flex items-center justify-center bg-yellow-500 text-white px-3 sm:px-4 py-2.5 rounded-xl font-medium shadow-md hover:bg-yellow-600 transition duration-300">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v4m0 0v4m0-4h4m-4 0H4m8 7a8 8 0 100-16 8 8 0 000 16z" /></svg>
+                                <span class="hidden sm:inline ml-2">Backup</span>
+                            </button>
+                        </div>
+                        
+                        <!-- Right Block: Filters and Search -->
+                        <div class="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3 w-full md:w-auto items-end">
+                            
+                            <!-- Filter Buttons -->
+                            <div class="flex space-x-2 w-full md:w-auto">
+                                <button id="filterAll" class="filter-button px-3 py-2 rounded-lg text-sm font-medium bg-gray-400 text-white transition duration-150">Semua</button>
+                                <button id="filterPending" class="filter-button px-3 py-2 rounded-lg text-sm font-medium bg-gray-200 text-gray-700 transition duration-150">Pending</button>
+                                <button id="filterPaid" class="filter-button px-3 py-2 rounded-lg text-sm font-medium bg-gray-200 text-gray-700 transition duration-150">Lunas</button>
+                            </div>
+
+                            <!-- Search Input -->
+                            <div class="relative w-full md:w-80">
+                                <input type="text" id="searchCustomer" placeholder="Search Server, IP..."
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-primary-teal focus:border-primary-teal transition duration-150 pl-4">
+                                <!-- Remove unnecessary search button icon here -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data Table -->
+                    <div class="overflow-x-auto table-responsive rounded-xl shadow border border-gray-200">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-2 py-3 sm:px-6 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
+                                    <th class="px-2 py-3 sm:px-6 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama Server</th>
+                                    <th class="px-2 py-3 sm:px-6 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IP Public</th>
+                                    <th class="px-2 py-3 sm:px-6 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status Bayar</th>
+                                    <th class="px-2 py-3 sm:px-6 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Chat Telegram</th> <!-- Changed Header -->
+                                    <th class="px-2 py-3 sm:px-6 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tagihan</th>
+                                    <th class="px-2 py-3 sm:px-6 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="customerTableBody" class="bg-white divide-y divide-gray-200">
+                                <!-- Table rows will be inserted here by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- End Data Table -->
+
+                </div>
+            `;
+        }
+
+
+        // Wrapper function to include Navbar, Main structure, and Footer
+        function createDashboardWrapper(mainContentHTML) {
+            const currentYear = new Date().getFullYear();
+            
+            return `
+                <!-- Navbar -->
+                <nav class="bg-primary-dark text-white shadow-md sticky top-0 z-40">
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div class="flex justify-between h-16">
+                            <!-- Logo and Main Navigation -->
+                            <div class="flex items-center">
+                                <!-- Clickable Title -->
+                                <a href="#" onclick="switchView('dashboard')" class="text-xl sm:text-2xl font-bold mr-4 sm:mr-8 hover:opacity-80 transition">Management Cloud</a>
+                                <!-- Desktop Menu -->
+                                <div class="hidden sm:ml-6 sm:flex sm:space-x-4">
+                                    <a href="#" onclick="switchView('dashboard')" class="inline-flex items-center px-3 py-2 text-sm font-medium rounded-md hover:bg-primary-teal transition duration-150">
+                                        <svg class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1z" /></svg>
+                                        Dashboard
+                                    </a>
+                                    <a href="#" onclick="switchView('data')" class="inline-flex items-center px-3 py-2 text-sm font-medium rounded-md hover:bg-primary-teal transition duration-150">
+                                        <svg class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z" /></svg>
+                                        Pembayaran
+                                    </a>
+                                    <a href="#" class="inline-flex items-center px-3 py-2 text-sm font-medium rounded-md hover:bg-primary-teal transition duration-150">
+                                        <svg class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>
+                                        Open VPN
+                                    </a>
+                                </div>
+                            </div>
+
+                             <!-- Right side: Mobile Menu Button and Desktop User Info -->
+                            <div class="flex items-center">
+                                <!-- Mobile Menu Button -->
+                                <div class="sm:hidden">
+                                    <button id="mobile-menu-button" type="button" class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-white hover:bg-primary-teal focus:outline-none focus:ring-2 focus:ring-inset focus:ring-white" aria-controls="mobile-menu" aria-expanded="false">
+                                        <span class="sr-only">Open main menu</span>
+                                        <svg class="block h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7" />
+                                        </svg>
+                                        <svg class="hidden h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                        </svg>
+                                    </button>
+                                </div>
+
+                                <!-- User Profile and Logout (Desktop) -->
+                                <div class="hidden sm:flex items-center ml-4">
+                                    <span class="text-sm font-medium mr-3">Hi Riky ARDI H I</span>
+                                    <div class="relative">
+                                        <button onclick="showLogoutModal()" class="flex items-center text-sm font-medium text-white p-2 rounded-full hover:bg-primary-teal transition duration-150">
+                                            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mobile Menu Dropdown -->
+                    <div class="sm:hidden hidden" id="mobile-menu">
+                        <div class="px-2 pt-2 pb-3 space-y-1">
+                            <a href="#" onclick="switchView('dashboard'); mobileMenu.classList.add('hidden'); setupMobileMenu();" class="block px-3 py-2 rounded-md text-base font-medium text-white hover:bg-primary-teal">Dashboard</a>
+                            <a href="#" onclick="switchView('data'); mobileMenu.classList.add('hidden'); setupMobileMenu();" class="block px-3 py-2 rounded-md text-base font-medium text-white hover:bg-primary-teal">Pembayaran</a>
+                            <a href="#" class="block px-3 py-2 rounded-md text-base font-medium text-white hover:bg-primary-teal">Open VPN</a>
+                            <!-- Mobile Logout Button -->
+                             <a href="#" onclick="showLogoutModal(); mobileMenu.classList.add('hidden'); setupMobileMenu();" class="block px-3 py-2 rounded-md text-base font-medium text-red-300 hover:bg-red-700 hover:text-white">Logout</a>
+                        </div>
+                    </div>
+                </nav>
+
+                <!-- Main Content Area -->
+                <main class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 flex-grow w-full">
+                    <div class="content-area-container">
+                        ${mainContentHTML}
+                    </div>
+                </main>
+                
+                <!-- Footer -->
+                <footer class="bg-white border-t border-gray-100 mt-8">
+                    <div class="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 text-center text-sm text-gray-500">
+                        Copyright © ${currentYear} | PT. Escom Smart Indonesia
+                    </div>
+                </footer>
+            `;
+        }
+
+        // --- Initialization ---
+
+        function startApp() {
+            // Initialize DOM References inside startApp
+            app = document.getElementById('app');
+            formModal = document.getElementById('formModal');
+            messageModal = document.getElementById('messageModal'); 
+            paymentModal = document.getElementById('paymentModal');
+            cancelPaymentModal = document.getElementById('cancelPaymentModal');
+            logoutModal = document.getElementById('logoutModal');
+            deleteModal = document.getElementById('deleteModal');
+            backupRestoreModal = document.getElementById('backupRestoreModal');
+            resetModal = document.getElementById('resetModal');
+            invoiceModal = document.getElementById('invoiceModal'); // NEW MODAL INIT
+
+            // Load data from localStorage or use fallback
+            const fallbackData = [
+                // Data disengaja dikosongkan agar lebih jelas saat diisi dari localStorage
+            ];
+            // Load data from localStorage. If it doesn't exist, use the initial hardcoded data.
+            // Then, immediately save the result to ensure localStorage is populated on first run.
+            let initialData = JSON.parse(localStorage.getItem(STORAGE_KEY));
+            if (!initialData || initialData.length === 0) {
+                 initialData = [
+                    { id: 1, server: 'WEB SELL', ip: '95.217.18.113', status: 'Sudah Bayar', telegram: '@nappyakarawang', paket: 'Paket 2', tagihan: 'Rp. 300.000', lokasi: 'Helsinki / Finlandia' },
+                    { id: 2, server: 'Onetronik 1', ip: '91.99.10.24', status: 'Belum Bayar', telegram: '@cs_onetronik', paket: 'Paket 2', tagihan: 'Rp. 300.000', lokasi: 'Nuremberg / Germany' },
+                    { id: 3, server: 'Juragan Digital', ip: '37.27.245.8', status: 'Sudah Bayar', telegram: '@juragandigitalCS', paket: 'Paket 1 New', tagihan: 'Rp. 200.000', lokasi: 'Helsinki / Finlandia' },
+                    { id: 4, server: 'Ara multriin', ip: '37.27.80.242', status: 'Sudah Bayar', telegram: '@PULSAA_4G_SHOP', paket: 'Paket 2', tagihan: 'Rp. 300.000', lokasi: 'Helsinki / Finlandia' },
+                    { id: 5, server: 'Gass Poll Addon', ip: '65.108.153.240', status: 'Belum Bayar', telegram: '@gaspolreload', paket: 'Paket 3', tagihan: 'Rp. 475.000', lokasi: 'Helsinki / Finlandia' },
+                    { id: 6, server: 'Gass Poll Reload', ip: '65.108.249.68', status: 'Sudah Bayar', telegram: '@gaspolreload', paket: 'Paket 3', tagihan: 'Rp. 475.000', lokasi: 'Helsinki / Finlandia' },
+                    { id: 7, server: 'SISEVEN RELOAD', ip: '5.223.47.222', status: 'Belum Bayar', telegram: '@owner_7reload', paket: 'SGF4', tagihan: 'Rp. 900.000', lokasi: 'Singapore' },
+                    { id: 8, server: 'Onetronix', ip: '95.217.217.38', status: 'Sudah Bayar', telegram: '@cs_onetronix', paket: 'Paket 3', tagihan: 'Rp. 475.000', lokasi: 'Helsinki / Finlandia' },
+                    { id: 9, server: 'Atm Pulsa Pay', ip: '37.27.181.91', status: 'Sudah Bayar', telegram: '@atmpulsapaychats', paket: 'Paket 2', tagihan: 'Rp. 300.000', lokasi: 'Helsinki / Finlandia' },
+                    { id: 10, server: 'Kurnia', ip: '167.235.158.173', status: 'Sudah Bayar', telegram: '@rzkurniawan', paket: 'Paket 2', tagihan: 'Rp. 300.000', lokasi: 'Nuremberg / Germany' },
+                    { id: 11, server: 'Azib', ip: '188.245.42.182', status: 'Sudah Bayar', telegram: '@nappyakarawang', paket: 'Paket 3', tagihan: 'Rp. 475.000', lokasi: 'Nuremberg / Germany' },
+                ];
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(initialData));
+            }
+            customerData = initialData.sort((a, b) => b.id - a.id); // Sort by newest first
+            nextId = customerData.length > 0 ? Math.max(...customerData.map(c => c.id)) + 1 : 1;
+            
+            checkAuthAndSwitchView();
+        }
+
+        // Call startApp after DOM is fully loaded
+        document.addEventListener('DOMContentLoaded', startApp);
+        
+        // --- GLOBAL FUNCTION EXPOSURE ---
+        // Expose necessary functions to the global window object for HTML event handlers
+        window.startApp = startApp;
+        window.switchView = switchView;
+        window.simulateLogin = simulateLogin;
+        window.showLogoutModal = showLogoutModal;
+        window.confirmLogout = confirmLogout;
+        window.showFormModal = showFormModal;
+        window.closeFormModal = closeFormModal;
+        window.showEditModal = showEditModal;
+        window.deleteCustomer = deleteCustomer;
+        window.showDeleteModal = showDeleteModal;
+        window.confirmDelete = confirmDelete;
+        window.togglePaymentStatus = togglePaymentStatus;
+        window.confirmPayment = confirmPayment;
+        window.confirmCancelPayment = confirmCancelPayment;
+        window.showResetModal = showResetModal;
+        window.confirmResetStatus = confirmResetStatus;
+        window.showInvoice = showInvoice; 
+        window.showBackupRestoreModal = showBackupRestoreModal;
+        window.copyBackupData = copyBackupData;
+        window.restoreData = restoreData;
+        window.setStatusFilter = setStatusFilter;
+        window.closePaymentModal = closePaymentModal; 
+        window.closeCancelPaymentModal = closeCancelPaymentModal; 
+        window.closeDeleteModal = closeDeleteModal;
+        window.closeResetModal = closeResetModal;
+        window.closeMessageModal = closeMessageModal;
+        window.closeModal = closeModal; // Expose generic close modal too
+    </script>
+</body>
+</html>
+
